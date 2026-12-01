@@ -1,6 +1,6 @@
 import { getGroup, INDICATORS } from "./indicators";
-import { latestObservation, previousObservation } from "./store";
-import { shiftMonth, shiftQuarter } from "./sources/ecos";
+import { latestObservation, previousObservation } from "./observations";
+import { shiftMonth, shiftQuarter } from "./period";
 import type { DataStore, IndicatorId, Observation } from "./types";
 
 export { formatSigned, formatValue } from "./format";

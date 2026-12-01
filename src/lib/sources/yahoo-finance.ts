@@ -52,11 +52,15 @@ function quotePageUrl(symbol: YahooIndexSymbol): string {
 
 async function fetchYahooChart(
   symbol: YahooIndexSymbol,
-  yearsBack: number,
+  opts: { yearsBack?: number; daysBack?: number } = {},
 ): Promise<YahooChartResult> {
   // period1/period2 keeps daily bars; range=max often collapses to monthly.
   const period2 = Math.floor(Date.now() / 1000);
-  const period1 = Math.floor(period2 - yearsBack * 365.25 * 24 * 60 * 60);
+  const spanSec =
+    opts.daysBack != null
+      ? opts.daysBack * 24 * 60 * 60
+      : (opts.yearsBack ?? 20) * 365.25 * 24 * 60 * 60;
+  const period1 = Math.floor(period2 - spanSec);
   const url =
     `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}` +
     `?interval=1d&period1=${period1}&period2=${period2}&includePrePost=false`;
@@ -95,7 +99,7 @@ export async function fetchYahooIndexSeries(
   const yearsBack = opts.yearsBack ?? 20;
   const digits = opts.digits ?? 2;
   const timeZone = opts.timeZone ?? "America/New_York";
-  const result = await fetchYahooChart(symbol, yearsBack);
+  const result = await fetchYahooChart(symbol, { yearsBack });
   const timestamps = result.timestamp ?? [];
   const closes = result.indicators?.quote?.[0]?.close ?? [];
   const sourceUrl = quotePageUrl(symbol);
@@ -137,4 +141,55 @@ export async function fetchYahooIndexSeries(
   }
 
   return [...byPeriod.values()].sort((a, b) => a.period.localeCompare(b.period));
+}
+
+/**
+ * Latest session print only (regularMarketPrice, else last daily close).
+ * Uses a short chart window so refresh stays cheap on Vercel.
+ */
+export async function fetchYahooLiveQuote(
+  symbol: YahooIndexSymbol,
+  opts: {
+    digits?: number;
+    timeZone?: string;
+    daysBack?: number;
+  } = {},
+): Promise<Observation> {
+  const digits = opts.digits ?? 2;
+  const timeZone = opts.timeZone ?? "America/New_York";
+  const daysBack = opts.daysBack ?? 7;
+  const result = await fetchYahooChart(symbol, { daysBack });
+  const sourceUrl = quotePageUrl(symbol);
+
+  const livePrice = result.meta?.regularMarketPrice;
+  const liveTime = result.meta?.regularMarketTime;
+  if (
+    livePrice != null &&
+    Number.isFinite(livePrice) &&
+    liveTime != null &&
+    Number.isFinite(liveTime)
+  ) {
+    return {
+      period: dateFromUnix(liveTime, timeZone),
+      value: roundN(livePrice, digits),
+      releasedAt: new Date(liveTime * 1000).toISOString(),
+      sourceUrl,
+    };
+  }
+
+  const timestamps = result.timestamp ?? [];
+  const closes = result.indicators?.quote?.[0]?.close ?? [];
+  for (let i = timestamps.length - 1; i >= 0; i -= 1) {
+    const close = closes[i];
+    if (close == null || !Number.isFinite(close)) continue;
+    const period = dateFromUnix(timestamps[i], timeZone);
+    return {
+      period,
+      value: roundN(close, digits),
+      releasedAt: period,
+      sourceUrl,
+    };
+  }
+
+  throw new Error(`Yahoo Finance: no quote for ${symbol}`);
 }

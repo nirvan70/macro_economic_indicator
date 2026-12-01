@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useLiveEquityOptional } from "@/components/LiveEquityProvider";
 
 type IngestResponse = {
   ok: boolean;
@@ -13,6 +14,7 @@ type IngestResponse = {
 
 export function UpdateDataButton() {
   const router = useRouter();
+  const liveEquity = useLiveEquityOptional();
   const [status, setStatus] = useState<"idle" | "loading" | "done" | "error">(
     "idle",
   );
@@ -23,17 +25,22 @@ export function UpdateDataButton() {
     setStatus("loading");
     setMessage("기관 API에서 최신 자료를 받아오는 중…");
     try {
-      const res = await fetch("/api/ingest", { method: "POST" });
-      const data = (await res.json()) as IngestResponse;
-      if (!res.ok || !data.ok) {
-        throw new Error(data.error || `HTTP ${res.status}`);
+      const [ingestRes, liveOk] = await Promise.all([
+        fetch("/api/ingest", { method: "POST" }),
+        liveEquity ? liveEquity.refreshLiveQuotes() : Promise.resolve(false),
+      ]);
+      const data = (await ingestRes.json()) as IngestResponse;
+      if (!ingestRes.ok || !data.ok) {
+        throw new Error(data.error || `HTTP ${ingestRes.status}`);
       }
       const count = data.updated?.length ?? 0;
       setStatus("done");
       setMessage(
         count > 0
-          ? `${count}개 지표가 갱신되었습니다.`
-          : "새 발표는 없고 기존 최신값을 확인했습니다.",
+          ? `${count}개 지표가 갱신되었습니다.${liveOk ? " KOSPI·KOSDAQ 현재가 반영." : ""}`
+          : liveOk
+            ? "매크로 신규 발표는 없고, KOSPI·KOSDAQ 현재가는 갱신했습니다."
+            : "새 발표는 없고 기존 최신값을 확인했습니다.",
       );
       router.refresh();
     } catch (error) {

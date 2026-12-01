@@ -6,14 +6,14 @@
       "nameEn": "BOK",
       "title": "경제전망(2026년 11월)",
       "publishedAt": "2026-11-26",
-      "sourceUrl": "https://www.bok.or.kr/portal/bbs/B0000502/view.do?nttId=11067101&searchCnd=1&depth=201150&pageUnit=10&pageIndex=1&programType=newsData&menuNo=201265&oldMenuNo=200761",
+      "sourceUrl": "https://www.bok.or.kr/portal/bbs/B0000502/view.do?menuNo=200690&nttId=11067101",
       "growthThisYear": 3.9,
       "growthNextYear": 4.1,
       "cpiThisYear": 2.7,
       "cpiNextYear": 2.4,
       "thisYearLabel": "2026",
       "nextYearLabel": "2027",
-      "fetchedAt": "2026-12-01T02:05:48.274Z"
+      "fetchedAt": "2026-12-01T04:14:38.465Z"
     },
     {
       "institution": "imf",
@@ -28,9 +28,9 @@
       "cpiNextYear": 2.3,
       "thisYearLabel": "2026",
       "nextYearLabel": "2027",
-      "fetchedAt": "2026-12-01T02:05:48.266Z"
+      "fetchedAt": "2026-12-01T04:14:38.457Z"
     }
   ],
-  "outlooksCheckedAt": "2026-12-01T02:05:48.274Z",
-  "outlooksUpdatedAt": "2026-12-01T02:05:48.274Z"
+  "outlooksCheckedAt": "2026-12-01T04:14:38.470Z",
+  "outlooksUpdatedAt": "2026-12-01T04:14:38.470Z"
 }
