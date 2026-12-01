@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import { UpdateForecastButton } from "@/components/UpdateForecastButton";
 import type { InstitutionOutlook } from "@/lib/sources/outlook-types";
 import { formatValue } from "@/lib/format";
@@ -92,10 +95,12 @@ function InstitutionCard({ outlook }: { outlook: InstitutionOutlook }) {
 }
 
 export function ForecastBanner({
-  outlooks,
+  outlooks: initialOutlooks,
 }: {
   outlooks: InstitutionOutlook[];
 }) {
+  const [outlooks, setOutlooks] = useState(initialOutlooks);
+
   return (
     <aside
       aria-label="주요 기관 경제전망"
@@ -118,15 +123,12 @@ export function ForecastBanner({
               한국은행 · IMF의 성장률·소비자물가 전망치
             </p>
           </div>
-          <UpdateForecastButton />
+          <UpdateForecastButton onOutlooks={setOutlooks} />
         </div>
 
         <div className="grid gap-3 md:grid-cols-2">
           {outlooks.map((outlook) => (
-            <InstitutionCard
-              key={outlook.institution}
-              outlook={outlook}
-            />
+            <InstitutionCard key={outlook.institution} outlook={outlook} />
           ))}
         </div>
       </div>

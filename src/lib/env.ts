@@ -9,7 +9,10 @@ export async function loadEnvFiles(): Promise<void> {
   loaded = true;
   for (const name of [".env.local", ".env"]) {
     try {
-      const text = await fs.readFile(path.join(process.cwd(), name), "utf8");
+      const text = await fs.readFile(
+        path.join(/*turbopackIgnore: true*/ process.cwd(), name),
+        "utf8",
+      );
       for (const raw of text.split(/\r?\n/)) {
         const line = raw.trim();
         if (!line || line.startsWith("#")) continue;

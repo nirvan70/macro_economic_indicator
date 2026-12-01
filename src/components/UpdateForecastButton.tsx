@@ -1,13 +1,14 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import type { InstitutionOutlook } from "@/lib/sources/outlook-types";
 
 type OutlookResponse = {
   ok: boolean;
   updated?: string[];
   checkedAt?: string;
   fromCache?: boolean;
+  outlooks?: InstitutionOutlook[];
   error?: string;
 };
 
@@ -16,16 +17,21 @@ const INSTITUTION_KO: Record<string, string> = {
   imf: "IMF",
 };
 
-export function UpdateForecastButton() {
-  const router = useRouter();
+export function UpdateForecastButton({
+  onOutlooks,
+}: {
+  onOutlooks?: (outlooks: InstitutionOutlook[]) => void;
+}) {
   const [status, setStatus] = useState<"idle" | "loading" | "done" | "error">(
     "idle",
   );
   const [message, setMessage] = useState<string | null>(null);
   const startupChecked = useRef(false);
+  const loadingRef = useRef(false);
 
   async function refresh(force: boolean) {
-    if (status === "loading") return;
+    if (loadingRef.current) return;
+    loadingRef.current = true;
     setStatus("loading");
     setMessage(
       force
@@ -41,13 +47,15 @@ export function UpdateForecastButton() {
       if (!res.ok || !data.ok) {
         throw new Error(data.error || `HTTP ${res.status}`);
       }
+      if (data.outlooks?.length) {
+        onOutlooks?.(data.outlooks);
+      }
       const updated = data.updated ?? [];
       setStatus("done");
       if (updated.length > 0) {
         setMessage(
           `${updated.map((id) => INSTITUTION_KO[id] ?? id).join(" · ")} 전망이 갱신되었습니다.`,
         );
-        router.refresh();
       } else if (data.fromCache) {
         setMessage("최근 확인한 전망을 유지합니다.");
       } else {
@@ -56,6 +64,8 @@ export function UpdateForecastButton() {
     } catch (error) {
       setStatus("error");
       setMessage(error instanceof Error ? error.message : String(error));
+    } finally {
+      loadingRef.current = false;
     }
   }
 

@@ -1,0 +1,36 @@
+{
+  "outlooks": [
+    {
+      "institution": "bok",
+      "nameKo": "한국은행",
+      "nameEn": "BOK",
+      "title": "경제전망(2026년 11월)",
+      "publishedAt": "2026-11-26",
+      "sourceUrl": "https://www.bok.or.kr/portal/bbs/B0000502/view.do?nttId=11067101&searchCnd=1&depth=201150&pageUnit=10&pageIndex=1&programType=newsData&menuNo=201265&oldMenuNo=200761",
+      "growthThisYear": 3.9,
+      "growthNextYear": 4.1,
+      "cpiThisYear": 2.7,
+      "cpiNextYear": 2.4,
+      "thisYearLabel": "2026",
+      "nextYearLabel": "2027",
+      "fetchedAt": "2026-12-01T02:05:48.274Z"
+    },
+    {
+      "institution": "imf",
+      "nameKo": "IMF",
+      "nameEn": "IMF",
+      "title": "연례협의 스태프 미션(2026년 11월)",
+      "publishedAt": "2026-11-17",
+      "sourceUrl": "https://www.korea.net/NewsFocus/Business/view?articleId=303057",
+      "growthThisYear": 3.9,
+      "growthNextYear": 3.3,
+      "cpiThisYear": 2.7,
+      "cpiNextYear": 2.3,
+      "thisYearLabel": "2026",
+      "nextYearLabel": "2027",
+      "fetchedAt": "2026-12-01T02:05:48.266Z"
+    }
+  ],
+  "outlooksCheckedAt": "2026-12-01T02:05:48.274Z",
+  "outlooksUpdatedAt": "2026-12-01T02:05:48.274Z"
+}

@@ -1,10 +1,17 @@
 import { ForecastBanner } from "@/components/ForecastBanner";
 import { getOutlooksForDisplay } from "@/lib/outlooks";
+import type { InstitutionOutlook } from "@/lib/sources/outlook-types";
+
+const EMPTY_OUTLOOKS: InstitutionOutlook[] = [];
 
 export async function ForecastSection() {
-  // Server-side startup check (throttled): refresh store when stale.
-  const outlooks = await getOutlooksForDisplay();
-  return <ForecastBanner outlooks={outlooks} />;
+  try {
+    const outlooks = await getOutlooksForDisplay();
+    return <ForecastBanner outlooks={outlooks} />;
+  } catch (error) {
+    console.error("[ForecastSection]", error);
+    return <ForecastBanner outlooks={EMPTY_OUTLOOKS} />;
+  }
 }
 
 export function ForecastSectionFallback() {
