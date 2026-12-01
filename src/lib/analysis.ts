@@ -55,7 +55,7 @@ function findByPeriod(
 }
 
 export function buildSnapshots(store: DataStore): IndicatorSnapshot[] {
-  return INDICATORS.map((meta) => {
+  return INDICATORS.filter((meta) => !meta.hiddenFromUi).map((meta) => {
     const digits = meta.valueDigits ?? 1;
     const series = store.observations[meta.id] ?? [];
     const latest = latestObservation(store, meta.id);

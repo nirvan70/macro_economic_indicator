@@ -12,9 +12,7 @@ export type MoverRow = IndicatorSnapshot & {
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 function displayName(item: IndicatorSnapshot): string {
-  return item.subgroupKo
-    ? `${item.subgroupKo} ${item.nameKo}`
-    : item.nameKo;
+  return item.nameKo;
 }
 
 function latestDeltaStats(series: Observation[]): {
@@ -69,14 +67,6 @@ function formatReleaseDay(iso: string | undefined): string {
   return `${Number(m)}.${Number(d)}`;
 }
 
-const STOCK_MARKET_IDS = new Set([
-  "kospi",
-  "kosdaq",
-  "usnasdaq",
-  "ussp500",
-  "usdjia",
-]);
-
 /** Omitted from the recent-update strip (still shown on cards). */
 const HIDDEN_FROM_RECENT_IDS = new Set([
   "ktb3y",
@@ -84,28 +74,47 @@ const HIDDEN_FROM_RECENT_IDS = new Set([
   "oilDubai",
   "ust1y",
   "ust30y",
+  "eurusd",
+  "usdIndex",
 ]);
 
 const RECENT_WINDOW_DAYS = 5;
-const RECENT_MAX_ITEMS = 10;
+/** National accounts: keep newest 3 releases from the past ~3 months. */
+const NATIONAL_ACCOUNTS_WINDOW_DAYS = 90;
+const NATIONAL_ACCOUNTS_SLOTS = 3;
+/** First two grid rows (2 cols): most recently changed overall (non-NA). */
+const RECENT_TOP_SLOTS = 4;
+/** Remaining slots after top + NA: 실물경기 updates. */
+const RECENT_REAL_SLOTS = 3;
+const RECENT_MAX_ITEMS =
+  RECENT_TOP_SLOTS + RECENT_REAL_SLOTS + NATIONAL_ACCOUNTS_SLOTS;
+const REAL_ACTIVITY_SUBGROUP = "실물경기";
+const NATIONAL_ACCOUNTS_GROUP = "national-accounts";
+/** Only these NA indicators appear in the recent-updates strip. */
+const NATIONAL_ACCOUNTS_RECENT_IDS = new Set([
+  "gdp",
+  "consumption",
+  "naExport",
+]);
 
-function isStockMarketId(id: string): boolean {
-  return STOCK_MARKET_IDS.has(id);
-}
+type ScoredRecent = IndicatorSnapshot & {
+  movePct: number;
+  zScore: number;
+  _releaseMs: number;
+};
 
-/** Indicators whose latest release falls within the past N days (Seoul). */
-export function pickRecentReleases(
+function scoreByWindow(
   snapshots: IndicatorSnapshot[],
   store: DataStore,
-  withinDays = RECENT_WINDOW_DAYS,
-  maxItems = RECENT_MAX_ITEMS,
-): MoverRow[] {
+  withinDays: number,
+  predicate: (s: IndicatorSnapshot) => boolean,
+): ScoredRecent[] {
   const today = todayUtcMidnightMs();
   const cutoff = today - (withinDays - 1) * 24 * 60 * 60 * 1000;
 
-  const scored = snapshots
+  return snapshots
     .map((s) => {
-      if (HIDDEN_FROM_RECENT_IDS.has(s.id)) return null;
+      if (!predicate(s) || HIDDEN_FROM_RECENT_IDS.has(s.id)) return null;
       const series = store.observations[s.id] ?? [];
       if (s.value === undefined) return null;
       const releaseMs = Math.max(
@@ -128,25 +137,61 @@ export function pickRecentReleases(
         _releaseMs: releaseMs,
       };
     })
-    .filter((row): row is NonNullable<typeof row> => row !== null)
-    .sort((a, b) => {
-      // Keep equity indices at the bottom of the recent update list.
-      const aStock = isStockMarketId(a.id) ? 1 : 0;
-      const bStock = isStockMarketId(b.id) ? 1 : 0;
-      if (aStock !== bStock) return aStock - bStock;
-      return (
+    .filter((row): row is ScoredRecent => row !== null)
+    .sort(
+      (a, b) =>
         b._releaseMs - a._releaseMs ||
         b.zScore - a.zScore ||
         b.movePct - a.movePct ||
-        0
-      );
-    })
-    .slice(0, maxItems);
+        0,
+    );
+}
 
-  return scored.map(({ _releaseMs: _, ...row }, i) => ({
-    ...row,
-    rank: i + 1,
-  }));
+/**
+ * Recent-updates box:
+ * - slots 1–4: newest non-NA releases (5일)
+ * - next: 실물경기 updates (5일)
+ * - then: up to 3 국민계정 from the past 3 months (most recent first)
+ */
+export function pickRecentReleases(
+  snapshots: IndicatorSnapshot[],
+  store: DataStore,
+  maxItems = RECENT_MAX_ITEMS,
+): MoverRow[] {
+  const general = scoreByWindow(
+    snapshots,
+    store,
+    RECENT_WINDOW_DAYS,
+    (s) => s.groupId !== NATIONAL_ACCOUNTS_GROUP,
+  );
+  const nationalAccounts = scoreByWindow(
+    snapshots,
+    store,
+    NATIONAL_ACCOUNTS_WINDOW_DAYS,
+    (s) =>
+      s.groupId === NATIONAL_ACCOUNTS_GROUP &&
+      NATIONAL_ACCOUNTS_RECENT_IDS.has(s.id),
+  ).slice(0, NATIONAL_ACCOUNTS_SLOTS);
+
+  const naReserve = Math.min(nationalAccounts.length, NATIONAL_ACCOUNTS_SLOTS);
+  const topCount = Math.min(RECENT_TOP_SLOTS, Math.max(0, maxItems - naReserve));
+  const top = general.slice(0, topCount);
+  const used = new Set(top.map((row) => row.id));
+
+  const realSlots = Math.max(0, maxItems - top.length - naReserve);
+  const real = general
+    .filter(
+      (row) =>
+        !used.has(row.id) && row.subgroupKo === REAL_ACTIVITY_SUBGROUP,
+    )
+    .slice(0, realSlots);
+
+  return [...top, ...real, ...nationalAccounts].map(
+    ({ _releaseMs: _, ...row }, i) => ({
+      ...row,
+      rank: i + 1,
+    }),
+  );
 }
 
 export function MoversSummary({
@@ -200,8 +245,9 @@ export function MoversSummary({
             최근 업데이트 자료
           </h2>
           <p className="mt-1 max-w-xl text-sm text-teal-50/75">
-            최근 {RECENT_WINDOW_DAYS}일 발표·갱신된 지표를 최대 {RECENT_MAX_ITEMS}
-            개까지 보여 줍니다.
+            상위 {RECENT_TOP_SLOTS}개는 전체 최신 갱신, 이어서 실물경기(
+            {RECENT_WINDOW_DAYS}일)·국민계정 최근 {NATIONAL_ACCOUNTS_SLOTS}개(과거{" "}
+            {NATIONAL_ACCOUNTS_WINDOW_DAYS}일)입니다.
           </p>
         </div>
         <div className="flex shrink-0 flex-col items-end rounded-sm bg-white/10 px-3 py-2 ring-1 ring-white/15 backdrop-blur-sm">
@@ -216,7 +262,7 @@ export function MoversSummary({
 
       {movers.length === 0 ? (
         <p className="relative px-4 py-8 text-center text-sm text-teal-50/70 sm:px-5">
-          최근 {RECENT_WINDOW_DAYS}일 내 발표된 지표가 없습니다.
+          표시할 최근 업데이트 지표가 없습니다.
         </p>
       ) : (
         <ul className="relative grid grid-cols-2 gap-px bg-white/10">

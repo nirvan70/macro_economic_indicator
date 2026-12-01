@@ -72,6 +72,8 @@ export interface IndicatorMeta {
   sourceHint: string;
   /** Display / round digits for the level value. */
   valueDigits?: number;
+  /** When true, omit from dashboard cards / recent updates / builders. */
+  hiddenFromUi?: boolean;
 }
 
 export interface Observation {

@@ -400,6 +400,7 @@ export const INDICATORS: IndicatorMeta[] = [
     unit: "달러 (1유로당)",
     sourceHint: "Yahoo Finance EURUSD=X (실시간·일별)",
     valueDigits: 4,
+    hiddenFromUi: true,
   },
   {
     id: "usdIndex",
