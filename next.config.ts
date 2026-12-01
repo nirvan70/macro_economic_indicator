@@ -1,5 +1,7 @@
 import type { NextConfig } from "next";
 
+const dataIncludes = ["./data/store.json", "./data/outlooks.json"];
+
 const nextConfig: NextConfig = {
   turbopack: {
     rules: {
@@ -8,6 +10,13 @@ const nextConfig: NextConfig = {
         as: "*.css",
       },
     },
+  },
+  // Ensure the macro store ships with serverless functions on Vercel.
+  // Without this, readStore() fails at runtime and the homepage returns 500.
+  outputFileTracingIncludes: {
+    "/*": dataIncludes,
+    "/indicator/*": dataIncludes,
+    "/api/*": dataIncludes,
   },
 };
 

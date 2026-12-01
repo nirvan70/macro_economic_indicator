@@ -16,6 +16,16 @@ function runtimeStorePath(): string {
   return BUNDLE_STORE_PATH;
 }
 
+export function emptyStore(): DataStore {
+  return {
+    updatedAt: new Date().toISOString(),
+    observations: {} as DataStore["observations"],
+    factors: [],
+    upcoming: [],
+    pendingNotifications: [],
+  };
+}
+
 export async function readStore(): Promise<DataStore> {
   const runtimePath = runtimeStorePath();
   if (runtimePath !== BUNDLE_STORE_PATH) {
@@ -29,11 +39,19 @@ export async function readStore(): Promise<DataStore> {
       // fall through to bundled store
     }
   }
-  const raw = await fs.readFile(
-    /*turbopackIgnore: true*/ BUNDLE_STORE_PATH,
-    "utf8",
-  );
-  return JSON.parse(raw) as DataStore;
+  try {
+    const raw = await fs.readFile(
+      /*turbopackIgnore: true*/ BUNDLE_STORE_PATH,
+      "utf8",
+    );
+    return JSON.parse(raw) as DataStore;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`[store] read failed (${BUNDLE_STORE_PATH}): ${message}`);
+    // Keep the site up on hosts where the large JSON was not traced into the
+    // serverless bundle; cards will simply show empty until data is available.
+    return emptyStore();
+  }
 }
 
 /**

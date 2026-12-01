@@ -16,12 +16,18 @@ import { NewsSection, NewsSectionFallback } from "@/components/NewsSection";
 import { SummaryCards } from "@/components/SummaryCards";
 import { UpdateDataButton } from "@/components/UpdateDataButton";
 import { buildSnapshots } from "@/lib/analysis";
-import { readStore } from "@/lib/store";
+import { emptyStore, readStore } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  const store = await readStore();
+  let store;
+  try {
+    store = await readStore();
+  } catch (error) {
+    console.error("[page] readStore failed", error);
+    store = emptyStore();
+  }
   const snapshots = buildSnapshots(store);
   const updatedLabel = new Date(store.updatedAt).toLocaleString("ko-KR", {
     timeZone: "Asia/Seoul",
