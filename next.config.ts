@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
 
-const dataIncludes = ["./data/store.json", "./data/outlooks.json"];
+const dataIncludes = [
+  "./data/store.json",
+  "./data/outlooks.json",
+  "./data/weekly-briefing.json",
+];
 
 const nextConfig: NextConfig = {
   turbopack: {

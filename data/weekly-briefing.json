@@ -1,0 +1,50 @@
+{
+  "briefing": {
+    "weekLabel": "2026.12.8–12.12",
+    "updatedAt": "2026-12-09T09:40:00.000Z",
+    "headline": "금주는 FOMC·미국 CPI를 축으로 환율·금리·증시 변동성이 확대되는 한 주입니다.",
+    "domestic": {
+      "title": "국내 금융시장",
+      "bullets": [
+        "코스피는 반도체 차익실현과 FOMC 경계가 겹치며 장중 변동성이 커졌고, 외국인 수급 안정 여부가 단기 방향의 핵심입니다.",
+        "원·달러는 1,310원대 후반~1,320원대 초반 박스권에서 외국인 주식 매도·달러선물 매수와 수출 네고가 맞붙고 있습니다.",
+        "국고채 금리는 대외금리 연동과 외국인 선물 매수 영향으로 소폭 하락했지만, 연준 메시지가 매파적이면 재상승 압력에 유의할 필요가 있습니다."
+      ]
+    },
+    "overseas": {
+      "title": "해외 금융시장",
+      "bullets": [
+        "연준의 25bp 인상은 상당 부분 선반영되었고, 시장은 2027년 점도표와 워시 의장 발언에 더 민감하게 반응하고 있습니다.",
+        "미국 증시는 AI·반도체 조정 속에서도 소프트웨어 등 일부 업종 반등이 나타났으나, FOMC 전후 상승폭은 제한적입니다.",
+        "미국채 10년물 금리는 5% 부근에서 등락 중이며, 달러 지수는 FOMC 경계 속에 강보합 흐름을 보이고 있습니다."
+      ]
+    },
+    "strategy": {
+      "title": "대응 전략",
+      "bullets": [
+        "FOMC·CPI 발표 전후에는 레버리지·집중 포지션을 줄이고, 결과 확인 후 분할 진입을 검토한다.",
+        "환율은 1,320원 지지·저항 구간을 기준으로 수출 네고와 수입 결제를 시차 분산하고 헤지 비율을 재점검한다.",
+        "금리 민감 자산은 듀레이션을 짧게 유지하고, 반도체·AI 테마는 수급 급변에 대비해 비중을 단계적으로 조절한다."
+      ]
+    },
+    "sources": [
+      {
+        "title": "[12월 9일] 환율 동향 및 전망 | KB의 생각",
+        "url": "https://kbthink.com/investment/fx/daily/261209.html"
+      },
+      {
+        "title": "연준의 입 바라보는 외환시장…1320원 지지 여부 확인",
+        "url": "https://www.etoday.co.kr/news/view/2658550"
+      },
+      {
+        "title": "美 증시 반등에도 코스피 FOMC 경계령",
+        "url": "https://ir.newspim.com/news/view/20261209000052"
+      },
+      {
+        "title": "FOMC December 2026 trading playbook",
+        "url": "https://www.marketpulse.com/markets/fomc-december-2026-trading-playbook-fed-rate-hike-and-2027-dot-plot-in-focus/"
+      }
+    ],
+    "generatedBy": "seed"
+  }
+}

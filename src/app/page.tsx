@@ -18,6 +18,10 @@ import {
 } from "@/components/LiveMarketPanels";
 import { NewsSection, NewsSectionFallback } from "@/components/NewsSection";
 import { UpdateDataButton } from "@/components/UpdateDataButton";
+import {
+  WeeklyBriefingFallback,
+  WeeklyBriefingSection,
+} from "@/components/WeeklyBriefingSection";
 import { buildSnapshots } from "@/lib/analysis";
 import { emptyStore, readStore } from "@/lib/store";
 
@@ -77,7 +81,12 @@ export default async function Home() {
 
         <main className="relative mx-auto w-full max-w-6xl flex-1 px-5 py-10 sm:px-8 sm:py-14">
           <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_7.75rem] lg:gap-5">
-            <LiveMoversSummary />
+            <div className="flex min-w-0 flex-col gap-4">
+              <LiveMoversSummary />
+              <Suspense fallback={<WeeklyBriefingFallback />}>
+                <WeeklyBriefingSection />
+              </Suspense>
+            </div>
             <aside className="w-full justify-self-end lg:sticky lg:top-12 lg:z-40 lg:row-span-2 lg:w-[7.75rem] lg:justify-self-end lg:self-start">
               <InstitutionLinks />
             </aside>
