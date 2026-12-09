@@ -19,7 +19,8 @@ export function triggerDownload(blob: Blob, filename: string) {
   document.body.appendChild(a);
   a.click();
   a.remove();
-  URL.revokeObjectURL(url);
+  // Delay revoke so the browser can finish reading the blob for the download.
+  window.setTimeout(() => URL.revokeObjectURL(url), 2_000);
 }
 
 function prepareSvgClone(svg: SVGSVGElement): SVGSVGElement {
@@ -48,9 +49,24 @@ function prepareSvgClone(svg: SVGSVGElement): SVGSVGElement {
   return clone;
 }
 
+function svgToXml(svg: SVGSVGElement): string {
+  const serialized = new XMLSerializer().serializeToString(svg);
+  return serialized.includes("xmlns=")
+    ? serialized
+    : serialized.replace(
+        /<svg\b/,
+        '<svg xmlns="http://www.w3.org/2000/svg"',
+      );
+}
+
 function svgToBlob(svg: SVGSVGElement): Blob {
-  const xml = new XMLSerializer().serializeToString(svg);
+  const xml = svgToXml(svg);
   return new Blob([xml], { type: FORMAT_META.svg.mime });
+}
+
+function svgToDataUrl(svg: SVGSVGElement): string {
+  // Data URLs are more reliable than blob: URLs for SVG → canvas in Safari/Chrome.
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgToXml(svg))}`;
 }
 
 async function rasterizeSvg(
@@ -61,39 +77,33 @@ async function rasterizeSvg(
   const clone = prepareSvgClone(svg);
   const width = Number(clone.getAttribute("width")) || 920;
   const height = Number(clone.getAttribute("height")) || 340;
-  const blob = svgToBlob(clone);
-  const objectUrl = URL.createObjectURL(blob);
+  const dataUrl = svgToDataUrl(clone);
 
-  try {
-    const image = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const img = new Image();
-      img.onload = () => resolve(img);
-      img.onerror = () => reject(new Error("SVG 이미지 변환에 실패했습니다."));
-      img.src = objectUrl;
-    });
+  const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("SVG 이미지 변환에 실패했습니다."));
+    img.src = dataUrl;
+  });
 
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(width * scale);
-    canvas.height = Math.round(height * scale);
-    const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("Canvas를 사용할 수 없습니다.");
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(width * scale);
+  canvas.height = Math.round(height * scale);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Canvas를 사용할 수 없습니다.");
 
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
 
-    const meta = FORMAT_META[format];
-    const out = await new Promise<Blob>((resolve, reject) => {
-      canvas.toBlob(
-        (b) => (b ? resolve(b) : reject(new Error("이미지 생성에 실패했습니다."))),
-        meta.mime,
-        meta.quality,
-      );
-    });
-    return out;
-  } finally {
-    URL.revokeObjectURL(objectUrl);
-  }
+  const meta = FORMAT_META[format];
+  return new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob(
+      (b) => (b ? resolve(b) : reject(new Error("이미지 생성에 실패했습니다."))),
+      meta.mime,
+      meta.quality,
+    );
+  });
 }
 
 /** Download the chart SVG as PNG / JPG / WebP / SVG. */

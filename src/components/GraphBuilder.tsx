@@ -355,7 +355,15 @@ export function GraphBuilder({
   }
 
   async function handleDownload(format: ChartImageFormat) {
-    const svg = chartRef.current?.querySelector("svg");
+    // Prefer the main chart (role=img). querySelector("svg") would hit tiny legend icons first.
+    const root = chartRef.current;
+    const svg =
+      root?.querySelector<SVGSVGElement>('svg[role="img"]') ??
+      [...(root?.querySelectorAll("svg") ?? [])].find((node) => {
+        const vb = node.viewBox.baseVal;
+        return vb.width >= 100 && vb.height >= 100;
+      }) ??
+      null;
     if (!svg) {
       setDownloadError("그래프를 찾을 수 없습니다.");
       return;
