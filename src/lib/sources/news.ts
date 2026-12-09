@@ -11,21 +11,25 @@ export type NewsArticle = {
   publishedAt: string;
   snippet?: string;
   topics: string[];
+  /** domestic economy vs domestic equity vs unclassified */
+  lane?: "economy" | "stocks";
 };
 
 type NewsTopic = {
   id: string;
   label: string;
+  lane: "economy" | "stocks";
   indicatorIds: IndicatorId[];
   keywords: string[];
   /** Naver / Google search query */
   query: string;
 };
 
-const TOPICS: NewsTopic[] = [
+const ECONOMY_TOPICS: NewsTopic[] = [
   {
     id: "prices",
     label: "물가",
+    lane: "economy",
     indicatorIds: ["cpi"],
     keywords: ["물가", "소비자물가", "CPI", "인플레", "물가상승"],
     query: "소비자물가 OR CPI 한국",
@@ -33,6 +37,7 @@ const TOPICS: NewsTopic[] = [
   {
     id: "activity",
     label: "실물경기",
+    lane: "economy",
     indicatorIds: [
       "industrial",
       "retail",
@@ -65,6 +70,7 @@ const TOPICS: NewsTopic[] = [
   {
     id: "labor",
     label: "노동시장",
+    lane: "economy",
     indicatorIds: ["employment", "unemployment"],
     keywords: ["고용", "실업", "고용률", "실업률", "취업자"],
     query: "고용률 OR 실업률 한국",
@@ -72,6 +78,7 @@ const TOPICS: NewsTopic[] = [
   {
     id: "national-accounts",
     label: "국민계정",
+    lane: "economy",
     indicatorIds: [
       "gdp",
       "consumption",
@@ -98,13 +105,10 @@ const TOPICS: NewsTopic[] = [
     query: "GDP OR 민간소비 OR 설비투자 OR 건설투자 OR 지식재산 OR 수입",
   },
   {
-    id: "financial-markets",
-    label: "금융시장",
+    id: "rates-fx",
+    label: "금리·환율",
+    lane: "economy",
     indicatorIds: [
-      "kospi",
-      "kosdaq",
-      "usnasdaq",
-      "ussp500",
       "call",
       "ktb3y",
       "ust1y",
@@ -116,10 +120,6 @@ const TOPICS: NewsTopic[] = [
     ],
     keywords: [
       "환율",
-      "코스피",
-      "코스닥",
-      "나스닥",
-      "S&P",
       "금리",
       "국고채",
       "기준금리",
@@ -130,38 +130,47 @@ const TOPICS: NewsTopic[] = [
       "엔달러",
       "유로달러",
       "달러인덱스",
+      "콜금리",
     ],
     query:
-      "원달러 환율 OR 엔달러 OR 유로달러 OR 달러인덱스 OR 코스피 OR 코스닥 OR 나스닥 OR S&P OR 국고채 금리 OR 미국채 OR 연준 금리",
-  },
-  {
-    id: "overseas",
-    label: "해외",
-    indicatorIds: [
-      "ust30y",
-      "fedwatchHike",
-      "usgdp",
-      "uscpi",
-      "uspce",
-      "usdjia",
-      "oilWti",
-      "oilDubai",
-    ],
-    keywords: [
-      "미국 GDP",
-      "미국채",
-      "연준",
-      "다우",
-      "원유",
-      "WTI",
-      "두바이",
-      "미 물가",
-      "FOMC",
-    ],
-    query:
-      "연준 OR 달러 인덱스 OR DXY OR 나스닥 OR S&P 500 OR 다우존스 OR WTI OR 두바이 원유 OR 미 국채",
+      "원달러 환율 OR 엔달러 OR 유로달러 OR 달러인덱스 OR 국고채 금리 OR 기준금리 OR 콜금리",
   },
 ];
+
+const STOCK_TOPICS: NewsTopic[] = [
+  {
+    id: "domestic-stocks",
+    label: "국내주식",
+    lane: "stocks",
+    indicatorIds: ["kospi", "kosdaq"],
+    keywords: [
+      "코스피",
+      "코스닥",
+      "KOSPI",
+      "KOSDAQ",
+      "증시",
+      "주식",
+      "주가",
+      "상장",
+      "시가총액",
+      "거래대금",
+      "증권",
+      "배당",
+      "실적발표",
+      "어닝",
+      "외국인 순매수",
+      "기관 순매수",
+      "삼성전자",
+      "SK하이닉스",
+      "반도체주",
+      "2차전지",
+    ],
+    query:
+      "코스피 OR 코스닥 OR 한국 증시 OR 국내 주식 OR 외국인 순매수 OR 삼성전자 주가",
+  },
+];
+
+const ALL_TOPICS: NewsTopic[] = [...ECONOMY_TOPICS, ...STOCK_TOPICS];
 
 function stripHtml(text: string): string {
   return text
@@ -193,18 +202,43 @@ function hashId(link: string, title: string): string {
 
 function matchTopics(title: string, snippet: string): string[] {
   const hay = `${title} ${snippet}`;
-  const matched = TOPICS.filter((topic) =>
+  const matched = ALL_TOPICS.filter((topic) =>
     topic.keywords.some((kw) => hay.includes(kw)),
   ).map((t) => t.label);
   return matched.length > 0 ? matched : ["경제일반"];
 }
 
+function classifyLane(
+  title: string,
+  snippet: string,
+  preferred?: "economy" | "stocks",
+): "economy" | "stocks" {
+  if (preferred) return preferred;
+  const hay = `${title} ${snippet}`;
+  const stockHit = STOCK_TOPICS.some((topic) =>
+    topic.keywords.some((kw) => hay.includes(kw)),
+  );
+  const economyHit = ECONOMY_TOPICS.some((topic) =>
+    topic.keywords.some((kw) => hay.includes(kw)),
+  );
+  if (stockHit && !economyHit) return "stocks";
+  if (economyHit && !stockHit) return "economy";
+  if (stockHit && economyHit) {
+    // Prefer stocks when equity-market terms dominate the title.
+    const stockTitle = STOCK_TOPICS.some((topic) =>
+      topic.keywords.some((kw) => title.includes(kw)),
+    );
+    return stockTitle ? "stocks" : "economy";
+  }
+  return "economy";
+}
+
 function parseRssItems(
   xml: string,
   sourceFallback: string,
-): Omit<NewsArticle, "topics">[] {
+): Omit<NewsArticle, "topics" | "lane">[] {
   const chunks = xml.match(/<item[\s\S]*?<\/item>/gi) ?? [];
-  const out: Omit<NewsArticle, "topics">[] = [];
+  const out: Omit<NewsArticle, "topics" | "lane">[] = [];
   for (const chunk of chunks) {
     const title = stripHtml(
       chunk.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "",
@@ -248,12 +282,14 @@ async function fetchYonhapEconomyRss(): Promise<NewsArticle[]> {
     ...item,
     source: "연합뉴스",
     topics: matchTopics(item.title, item.snippet ?? ""),
+    lane: classifyLane(item.title, item.snippet ?? ""),
   }));
 }
 
 async function fetchGoogleNewsRss(
   query: string,
   topicLabel: string,
+  lane: "economy" | "stocks",
 ): Promise<NewsArticle[]> {
   const url = `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=ko&gl=KR&ceid=KR:ko`;
   const res = await fetch(url, {
@@ -267,6 +303,7 @@ async function fetchGoogleNewsRss(
     topics: Array.from(
       new Set([topicLabel, ...matchTopics(item.title, item.snippet ?? "")]),
     ),
+    lane: classifyLane(item.title, item.snippet ?? "", lane),
   }));
 }
 
@@ -281,6 +318,7 @@ type NaverNewsItem = {
 async function fetchNaverNews(
   query: string,
   topicLabel: string,
+  lane: "economy" | "stocks",
   display = 5,
 ): Promise<NewsArticle[]> {
   const clientId = env("NAVER_CLIENT_ID");
@@ -315,6 +353,7 @@ async function fetchNaverNews(
       topics: Array.from(
         new Set([topicLabel, ...matchTopics(title, snippet)]),
       ),
+      lane: classifyLane(title, snippet, lane),
     };
   });
 }
@@ -344,52 +383,8 @@ function scoreArticle(article: NewsArticle): number {
   return score;
 }
 
-export type NewsBundle = {
-  updatedAt: string;
-  sourceNote: string;
-  articles: NewsArticle[];
-};
-
-export async function fetchRelatedNews(
-  limit = 14,
-): Promise<NewsBundle> {
-  const notes: string[] = [];
-  const collected: NewsArticle[] = [];
-
-  try {
-    const yonhap = await fetchYonhapEconomyRss();
-    collected.push(...yonhap);
-    notes.push("연합뉴스 경제 RSS");
-  } catch (error) {
-    notes.push(
-      `연합뉴스 RSS 실패: ${error instanceof Error ? error.message : String(error)}`,
-    );
-  }
-
-  const hasNaver = Boolean(env("NAVER_CLIENT_ID") && env("NAVER_CLIENT_SECRET"));
-  if (hasNaver) {
-    notes.push("네이버 뉴스 검색 API");
-    for (const topic of TOPICS) {
-      try {
-        const items = await fetchNaverNews(topic.query, topic.label, 4);
-        collected.push(...items);
-      } catch {
-        // keep going with other topics
-      }
-    }
-  } else {
-    notes.push("네이버 API 미설정 → Google 뉴스 RSS 보조");
-    for (const topic of TOPICS.slice(0, 4)) {
-      try {
-        const items = await fetchGoogleNewsRss(topic.query, topic.label);
-        collected.push(...items.slice(0, 4));
-      } catch {
-        // ignore
-      }
-    }
-  }
-
-  const unique = dedupe(collected);
+function rankArticles(articles: NewsArticle[], limit: number): NewsArticle[] {
+  const unique = dedupe(articles);
   const relevant = unique.filter((a) =>
     a.topics.some((t) => t !== "경제일반"),
   );
@@ -404,14 +399,131 @@ export async function fetchRelatedNews(
     ),
   ].slice(0, limit);
 
-  const articles = ranked.sort(
+  return ranked.sort(
     (a, b) =>
       new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime(),
+  );
+}
+
+export type NewsBundle = {
+  updatedAt: string;
+  sourceNote: string;
+  articles: NewsArticle[];
+};
+
+export type DomesticNewsBundle = {
+  updatedAt: string;
+  sourceNote: string;
+  economy: NewsArticle[];
+  stocks: NewsArticle[];
+};
+
+async function collectTopicArticles(
+  topics: NewsTopic[],
+  notes: string[],
+): Promise<NewsArticle[]> {
+  const collected: NewsArticle[] = [];
+  const hasNaver = Boolean(env("NAVER_CLIENT_ID") && env("NAVER_CLIENT_SECRET"));
+
+  if (hasNaver) {
+    if (!notes.includes("네이버 뉴스 검색 API")) {
+      notes.push("네이버 뉴스 검색 API");
+    }
+    for (const topic of topics) {
+      try {
+        const items = await fetchNaverNews(
+          topic.query,
+          topic.label,
+          topic.lane,
+          topic.lane === "stocks" ? 8 : 4,
+        );
+        collected.push(...items);
+      } catch {
+        // keep going with other topics
+      }
+    }
+  } else {
+    if (!notes.includes("네이버 API 미설정 → Google 뉴스 RSS 보조")) {
+      notes.push("네이버 API 미설정 → Google 뉴스 RSS 보조");
+    }
+    for (const topic of topics) {
+      try {
+        const items = await fetchGoogleNewsRss(
+          topic.query,
+          topic.label,
+          topic.lane,
+        );
+        collected.push(...items.slice(0, topic.lane === "stocks" ? 8 : 4));
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  return collected;
+}
+
+/** Domestic news split into economy vs equity lanes. */
+export async function fetchDomesticNews(
+  limitPerLane = 8,
+): Promise<DomesticNewsBundle> {
+  const notes: string[] = [];
+  const collected: NewsArticle[] = [];
+
+  try {
+    const yonhap = await fetchYonhapEconomyRss();
+    collected.push(...yonhap);
+    notes.push("연합뉴스 경제 RSS");
+  } catch (error) {
+    notes.push(
+      `연합뉴스 RSS 실패: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+
+  const [economyExtra, stockExtra] = await Promise.all([
+    collectTopicArticles(ECONOMY_TOPICS, notes),
+    collectTopicArticles(STOCK_TOPICS, notes),
+  ]);
+  collected.push(...economyExtra, ...stockExtra);
+
+  const unique = dedupe(collected);
+  const economyPool = unique.filter(
+    (a) => (a.lane ?? classifyLane(a.title, a.snippet ?? "")) === "economy",
+  );
+  const stockPool = unique.filter(
+    (a) => (a.lane ?? classifyLane(a.title, a.snippet ?? "")) === "stocks",
+  );
+
+  // Avoid the same story appearing in both columns.
+  const economy = rankArticles(economyPool, limitPerLane);
+  const economyLinks = new Set(economy.map((a) => a.link));
+  const stocks = rankArticles(
+    stockPool.filter((a) => !economyLinks.has(a.link)),
+    limitPerLane,
   );
 
   return {
     updatedAt: new Date().toISOString(),
     sourceNote: notes.join(" · "),
+    economy,
+    stocks,
+  };
+}
+
+/** Combined domestic feed (economy + stocks) for ticker / briefing. */
+export async function fetchRelatedNews(limit = 14): Promise<NewsBundle> {
+  const perLane = Math.max(Math.ceil(limit / 2), 6);
+  const domestic = await fetchDomesticNews(perLane);
+  const articles = dedupe([...domestic.economy, ...domestic.stocks])
+    .sort(
+      (a, b) =>
+        new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime(),
+    )
+    .slice(0, limit);
+
+  return {
+    updatedAt: domestic.updatedAt,
+    sourceNote: domestic.sourceNote,
     articles,
   };
 }

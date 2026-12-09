@@ -1,13 +1,14 @@
 import { NewsPanel } from "@/components/NewsPanel";
-import { fetchRelatedNews } from "@/lib/sources/news";
+import { fetchDomesticNews } from "@/lib/sources/news";
 import { fetchOverseasNews } from "@/lib/sources/overseas-news";
 
 export async function NewsSection() {
   const [domestic, overseas] = await Promise.all([
-    fetchRelatedNews(12).catch(() => ({
+    fetchDomesticNews(8).catch(() => ({
       updatedAt: new Date().toISOString(),
       sourceNote: "기사 수집 실패",
-      articles: [],
+      economy: [],
+      stocks: [],
     })),
     fetchOverseasNews(12).catch(() => ({
       updatedAt: new Date().toISOString(),
@@ -29,10 +30,11 @@ export function NewsSectionFallback() {
         최신 기사
       </h2>
       <p className="mt-3 text-sm text-slate-500">
-        국내·해외 경제 기사를 불러오는 중…
+        국내경제·국내주식·해외경제 기사를 불러오는 중…
       </p>
-      <div className="mt-4 grid gap-8 lg:grid-cols-2">
+      <div className="mt-4 grid gap-8 lg:grid-cols-3">
         <p className="text-sm text-slate-400">국내경제…</p>
+        <p className="text-sm text-slate-400">국내주식…</p>
         <p className="text-sm text-slate-400">해외경제…</p>
       </div>
     </section>

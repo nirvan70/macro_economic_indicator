@@ -25,6 +25,7 @@ import {
 } from "@/lib/sources/fetchers";
 import { readStore, writeStore } from "@/lib/store";
 import type { ChangeFactor, IndicatorId, Observation } from "@/lib/types";
+import { indexChangeFactors } from "@/lib/vector/index-docs";
 
 export type IngestOptions = {
   history?: boolean;
@@ -427,6 +428,12 @@ export async function runIngest(
   }
 
   const latest = await readStore();
+  if ((latest.factors?.length ?? 0) > 0) {
+    const indexed = await indexChangeFactors(latest.factors);
+    if (indexed > 0) {
+      log(`[vector] indexed ${indexed} factor comment(s)`);
+    }
+  }
   return {
     sources,
     updated,

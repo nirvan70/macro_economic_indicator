@@ -12,6 +12,12 @@ import type {
   WeeklyBriefing,
   WeeklyBriefingSource,
 } from "@/lib/weekly-briefing-types";
+import { indexNewsArticles } from "@/lib/vector/index-docs";
+import {
+  semanticSearch,
+  semanticSearchConfigured,
+} from "@/lib/vector/search";
+import type { VectorSearchHit } from "@/lib/vector/types";
 
 function seoulNow(): Date {
   return new Date(
@@ -229,6 +235,11 @@ async function buildHeuristicBriefing(): Promise<WeeklyBriefing> {
     })),
   ]);
 
+  await Promise.all([
+    indexNewsArticles(domesticNews.articles, "domestic"),
+    indexNewsArticles(overseasNews.articles, "overseas"),
+  ]);
+
   const snapshots = buildSnapshots(store);
   const now = seoulNow();
   const domesticTitles = domesticNews.articles.map((a) => a.title);
@@ -291,20 +302,72 @@ function isNarrativeBriefing(briefing: WeeklyBriefing): boolean {
   );
 }
 
+function mergeEvidenceSources(
+  base: WeeklyBriefingSource[],
+  hits: VectorSearchHit[],
+): WeeklyBriefingSource[] {
+  const seen = new Set(base.map((s) => s.url));
+  const extra: WeeklyBriefingSource[] = [];
+  for (const hit of hits) {
+    if (!hit.url || seen.has(hit.url)) continue;
+    seen.add(hit.url);
+    extra.push({
+      title: hit.title || hit.text.slice(0, 80) || hit.url,
+      url: hit.url,
+    });
+  }
+  return [...base, ...extra].slice(0, 8);
+}
+
+async function retrieveBriefingEvidence(
+  base: WeeklyBriefing,
+): Promise<VectorSearchHit[]> {
+  if (!semanticSearchConfigured()) return [];
+  try {
+    const query = [
+      base.headline,
+      ...base.domestic.paragraphs.slice(0, 1),
+      ...base.overseas.paragraphs.slice(0, 1),
+    ]
+      .join(" ")
+      .slice(0, 1200);
+    return await semanticSearch({ query, namespace: "news", topK: 6 });
+  } catch (error) {
+    console.warn("[weekly-briefing] vector evidence skipped", error);
+    return [];
+  }
+}
+
 async function tryLlmPolish(
   base: WeeklyBriefing,
+  evidence: VectorSearchHit[],
 ): Promise<WeeklyBriefing | null> {
   const geminiKey = env("GEMINI_API_KEY", "");
   const openaiKey = env("OPENAI_API_KEY", "");
+  const evidenceBlock =
+    evidence.length > 0
+      ? evidence
+          .map(
+            (hit, i) =>
+              `${i + 1}. ${hit.title ?? hit.text.slice(0, 100)}${
+                hit.scope ? ` [${hit.scope}]` : ""
+              }${hit.url ? ` (${hit.url})` : ""}`,
+          )
+          .join("\n")
+      : "(검색 근거 없음 — 초안 테마만 사용)";
+
   const prompt = `당신은 한국 금융·외환 시황을 종합하는 브리핑 작성자입니다.
-아래 JSON 초안과 참고 기사 제목을 바탕으로, 국내·해외 금융시장을 '서술형 종합 설명'으로 다시 쓰세요.
+아래 JSON 초안과 벡터 검색으로 고른 참고 기사 근거를 바탕으로, 국내·해외 금융시장을 '서술형 종합 설명'으로 다시 쓰세요.
 
 필수 규칙:
 - 기사 제목을 그대로 나열하거나 "뉴스:"로 시작하지 말 것
-- 통계 수치와 뉴스에서 읽히는 테마를 하나의 문단 흐름으로 통합
+- 통계 수치와 근거 기사에서 읽히는 테마를 하나의 문단 흐름으로 통합
 - domestic/overseas/strategy 각각 paragraphs 배열에 2~3개 문단
 - 각 문단은 2~4문장, 평이한 한국어, 과장·단정적 투자권유 금지
 - JSON만 반환 (headline, domestic, overseas, strategy)
+
+벡터 검색 근거:
+${evidenceBlock}
 
 초안:
 ${JSON.stringify(base, null, 2)}`;
@@ -338,6 +401,7 @@ ${JSON.stringify(base, null, 2)}`;
         domestic: parsed.domestic ?? base.domestic,
         overseas: parsed.overseas ?? base.overseas,
         strategy: parsed.strategy ?? base.strategy,
+        sources: mergeEvidenceSources(base.sources, evidence),
         generatedBy: "gemini",
         updatedAt: new Date().toISOString(),
       };
@@ -375,6 +439,7 @@ ${JSON.stringify(base, null, 2)}`;
         domestic: parsed.domestic ?? base.domestic,
         overseas: parsed.overseas ?? base.overseas,
         strategy: parsed.strategy ?? base.strategy,
+        sources: mergeEvidenceSources(base.sources, evidence),
         generatedBy: "openai",
         updatedAt: new Date().toISOString(),
       };
@@ -391,9 +456,15 @@ export async function refreshWeeklyBriefing(opts?: {
 }): Promise<{ briefing: WeeklyBriefing; persisted: boolean }> {
   await loadEnvFiles();
   const base = await buildHeuristicBriefing();
+  const evidence = await retrieveBriefingEvidence(base);
   const polished =
-    opts?.forceLlm === false ? null : await tryLlmPolish(base);
-  const briefing = polished ?? base;
+    opts?.forceLlm === false ? null : await tryLlmPolish(base, evidence);
+  const briefing = polished
+    ? polished
+    : {
+        ...base,
+        sources: mergeEvidenceSources(base.sources, evidence),
+      };
   const persisted = await writeWeeklyBriefingCache(briefing);
   return { briefing, persisted };
 }

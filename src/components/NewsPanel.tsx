@@ -1,7 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { NewsArticle, NewsBundle } from "@/lib/sources/news";
+import { SemanticSearch } from "@/components/SemanticSearch";
+import type {
+  DomesticNewsBundle,
+  NewsArticle,
+  NewsBundle,
+} from "@/lib/sources/news";
 
 function formatWhen(iso: string): string {
   const d = new Date(iso);
@@ -59,11 +64,13 @@ function ArticleRow({ article }: { article: NewsArticle }) {
 
 function Column({
   heading,
-  news,
+  articles,
+  meta,
   emptyHint,
 }: {
   heading: string;
-  news: NewsBundle;
+  articles: NewsArticle[];
+  meta?: string;
   emptyHint?: string;
 }) {
   return (
@@ -72,15 +79,9 @@ function Column({
         <h3 className="font-[family-name:var(--font-display)] text-lg font-semibold tracking-tight text-slate-900">
           {heading}
         </h3>
-        <p className="text-[11px] text-slate-500">
-          {new Date(news.updatedAt).toLocaleString("ko-KR", {
-            timeZone: "Asia/Seoul",
-          })}
-          <span className="mx-1.5 text-slate-300">·</span>
-          {news.sourceNote}
-        </p>
+        {meta ? <p className="text-[11px] text-slate-500">{meta}</p> : null}
       </div>
-      {news.articles.length === 0 ? (
+      {articles.length === 0 ? (
         <p className="mt-4 rounded border border-dashed border-slate-300 px-3 py-6 text-center text-sm text-slate-500">
           기사를 불러오지 못했습니다.
           {emptyHint ? (
@@ -89,7 +90,7 @@ function Column({
         </p>
       ) : (
         <ul className="mt-1">
-          {news.articles.map((article) => (
+          {articles.map((article) => (
             <ArticleRow key={article.id} article={article} />
           ))}
         </ul>
@@ -99,7 +100,7 @@ function Column({
 }
 
 type NewsPanelProps = {
-  domestic: NewsBundle;
+  domestic: DomesticNewsBundle;
   overseas: NewsBundle;
 };
 
@@ -132,7 +133,7 @@ export function NewsPanel({
         domRes.json(),
         ovsRes.json(),
       ])) as [
-        { ok: boolean; news?: NewsBundle; error?: string },
+        { ok: boolean; news?: DomesticNewsBundle; error?: string },
         { ok: boolean; news?: NewsBundle; error?: string },
       ];
       if (!domRes.ok || !domData.ok || !domData.news) {
@@ -145,13 +146,20 @@ export function NewsPanel({
       setOverseas(ovsData.news);
       setStatus("done");
       setMessage(
-        `국내 ${domData.news.articles.length}건 · 해외 ${ovsData.news.articles.length}건 갱신`,
+        `국내경제 ${domData.news.economy.length} · 국내주식 ${domData.news.stocks.length} · 해외 ${ovsData.news.articles.length}건 갱신`,
       );
     } catch (error) {
       setStatus("error");
       setMessage(error instanceof Error ? error.message : String(error));
     }
   }
+
+  const domesticMeta = `${new Date(domestic.updatedAt).toLocaleString("ko-KR", {
+    timeZone: "Asia/Seoul",
+  })} · ${domestic.sourceNote}`;
+  const overseasMeta = `${new Date(overseas.updatedAt).toLocaleString("ko-KR", {
+    timeZone: "Asia/Seoul",
+  })} · ${overseas.sourceNote}`;
 
   return (
     <section
@@ -187,19 +195,33 @@ export function NewsPanel({
             ) : null}
           </div>
           <p className="mt-1 text-sm text-slate-600">
-            국내·해외 경제 기사를 양쪽에 모아 보여 줍니다. 앱을 열 때마다 새로
-            가져오며, 버튼으로도 즉시 갱신할 수 있습니다.
+            국내경제·국내주식·해외경제 기사를 구분해 보여 줍니다. 앱을 열 때마다
+            새로 가져오며, 버튼으로도 즉시 갱신할 수 있습니다.
           </p>
         </div>
       </div>
 
-      <div className="mt-4 grid gap-8 lg:grid-cols-2 lg:gap-10">
+      <div className="mt-4">
+        <SemanticSearch />
+      </div>
+
+      <div className="mt-4 grid gap-8 lg:grid-cols-3 lg:gap-8">
         <Column
           heading="국내경제"
-          news={domestic}
+          articles={domestic.economy}
+          meta={domesticMeta}
           emptyHint="네이버 검색 API를 쓰려면 NAVER_CLIENT_ID / NAVER_CLIENT_SECRET을 설정하면 됩니다."
         />
-        <Column heading="해외경제" news={overseas} />
+        <Column
+          heading="국내주식"
+          articles={domestic.stocks}
+          meta={domesticMeta}
+        />
+        <Column
+          heading="해외경제"
+          articles={overseas.articles}
+          meta={overseasMeta}
+        />
       </div>
     </section>
   );

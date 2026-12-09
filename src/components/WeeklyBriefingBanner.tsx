@@ -131,10 +131,10 @@ export function WeeklyBriefingBanner({
       {briefing.sources.length > 0 ? (
         <div className="relative border-t border-amber-900/10 px-4 py-3 sm:px-5">
           <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
-            참고 자료
+            참고 자료 · RAG 근거
           </p>
           <ul className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1">
-            {briefing.sources.slice(0, 6).map((src) => (
+            {briefing.sources.slice(0, 8).map((src) => (
               <li key={src.url}>
                 <a
                   href={src.url}
@@ -150,8 +150,8 @@ export function WeeklyBriefingBanner({
             ))}
           </ul>
           <p className="mt-2 text-[10px] text-slate-400">
-            뉴스·통계를 바탕으로 종합 서술한 브리핑입니다. 투자 권유가 아니며
-            수치 검증 후 활용하세요.
+            뉴스·통계·벡터 검색 근거를 바탕으로 종합 서술한 브리핑입니다. 투자
+            권유가 아니며 수치 검증 후 활용하세요.
             {briefing.generatedBy !== "seed" &&
             briefing.generatedBy !== "heuristic"
               ? ` (${briefing.generatedBy} 보조)`

@@ -14,6 +14,7 @@
     "seed:history": "tsx scripts/seed-history.ts"
   },
   "dependencies": {
+    "@upstash/vector": "^1.2.6",
     "next": "16.4.6",
     "nodemailer": "^10.6.0",
     "react": "19.3.0",
