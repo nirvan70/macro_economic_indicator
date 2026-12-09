@@ -3,14 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useLiveEquityOptional } from "@/components/LiveEquityProvider";
-
-type IngestResponse = {
-  ok: boolean;
-  updated?: string[];
-  skipped?: { id: string; reason: string }[];
-  updatedAt?: string;
-  error?: string;
-};
+import { refreshAllDashboardData } from "@/lib/client-refresh";
 
 export function UpdateDataButton() {
   const router = useRouter();
@@ -25,23 +18,13 @@ export function UpdateDataButton() {
     setStatus("loading");
     setMessage("기관 API에서 최신 자료를 받아오는 중…");
     try {
-      const [ingestRes, liveOk] = await Promise.all([
-        fetch("/api/ingest", { method: "POST" }),
-        liveEquity ? liveEquity.refreshLiveQuotes() : Promise.resolve(false),
-      ]);
-      const data = (await ingestRes.json()) as IngestResponse;
-      if (!ingestRes.ok || !data.ok) {
-        throw new Error(data.error || `HTTP ${ingestRes.status}`);
-      }
-      const count = data.updated?.length ?? 0;
+      const result = await refreshAllDashboardData({
+        refreshLiveQuotes: liveEquity
+          ? () => liveEquity.refreshLiveQuotes()
+          : undefined,
+      });
       setStatus("done");
-      setMessage(
-        count > 0
-          ? `${count}개 지표가 갱신되었습니다.${liveOk ? " KOSPI·KOSDAQ 현재가 반영." : ""}`
-          : liveOk
-            ? "매크로 신규 발표는 없고, KOSPI·KOSDAQ 현재가는 갱신했습니다."
-            : "새 발표는 없고 기존 최신값을 확인했습니다.",
-      );
+      setMessage(result.message);
       router.refresh();
     } catch (error) {
       setStatus("error");
