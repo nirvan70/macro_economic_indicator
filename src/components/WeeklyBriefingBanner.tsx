@@ -3,28 +3,28 @@
 import { useState } from "react";
 import type { WeeklyBriefing } from "@/lib/weekly-briefing-types";
 
-function Block({
+function NarrativeBlock({
   title,
-  bullets,
+  paragraphs,
 }: {
   title: string;
-  bullets: string[];
+  paragraphs: string[];
 }) {
   return (
     <div className="min-w-0">
       <h3 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-amber-900/70">
         {title}
       </h3>
-      <ul className="mt-2 space-y-1.5">
-        {bullets.map((line) => (
-          <li
-            key={line}
-            className="relative pl-3 text-[13px] leading-snug text-slate-800 before:absolute before:left-0 before:top-[0.55em] before:h-1 before:w-1 before:rounded-full before:bg-amber-700/70"
+      <div className="mt-2 space-y-2.5">
+        {paragraphs.map((paragraph) => (
+          <p
+            key={paragraph.slice(0, 48)}
+            className="text-[13px] leading-relaxed text-slate-800"
           >
-            {line}
-          </li>
+            {paragraph}
+          </p>
         ))}
-      </ul>
+      </div>
     </div>
   );
 }
@@ -41,7 +41,7 @@ export function WeeklyBriefingBanner({
   async function onRefresh() {
     if (busy) return;
     setBusy(true);
-    setMessage("시황·뉴스를 모아 요약하는 중…");
+    setMessage("시황·뉴스를 종합해 서술형으로 정리하는 중…");
     try {
       const res = await fetch("/api/weekly-briefing", { method: "POST" });
       const data = (await res.json()) as {
@@ -113,10 +113,19 @@ export function WeeklyBriefingBanner({
         ) : null}
       </div>
 
-      <div className="relative grid gap-5 px-4 py-4 sm:grid-cols-3 sm:px-5 sm:py-5">
-        <Block title={briefing.domestic.title} bullets={briefing.domestic.bullets} />
-        <Block title={briefing.overseas.title} bullets={briefing.overseas.bullets} />
-        <Block title={briefing.strategy.title} bullets={briefing.strategy.bullets} />
+      <div className="relative grid gap-5 px-4 py-4 sm:grid-cols-3 sm:gap-6 sm:px-5 sm:py-5">
+        <NarrativeBlock
+          title={briefing.domestic.title}
+          paragraphs={briefing.domestic.paragraphs}
+        />
+        <NarrativeBlock
+          title={briefing.overseas.title}
+          paragraphs={briefing.overseas.paragraphs}
+        />
+        <NarrativeBlock
+          title={briefing.strategy.title}
+          paragraphs={briefing.strategy.paragraphs}
+        />
       </div>
 
       {briefing.sources.length > 0 ? (
@@ -141,9 +150,10 @@ export function WeeklyBriefingBanner({
             ))}
           </ul>
           <p className="mt-2 text-[10px] text-slate-400">
-            뉴스·시황 통계를 바탕으로 자동 요약합니다. 투자 권유가 아니며 수치
-            검증 후 활용하세요.
-            {briefing.generatedBy !== "seed" && briefing.generatedBy !== "heuristic"
+            뉴스·통계를 바탕으로 종합 서술한 브리핑입니다. 투자 권유가 아니며
+            수치 검증 후 활용하세요.
+            {briefing.generatedBy !== "seed" &&
+            briefing.generatedBy !== "heuristic"
               ? ` (${briefing.generatedBy} 보조)`
               : ""}
           </p>

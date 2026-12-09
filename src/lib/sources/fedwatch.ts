@@ -62,7 +62,9 @@ function runPythonSnapshot(): Promise<FedwatchSnapshot> {
 }
 
 /**
- * Next-6-month FOMC +25bp probabilities (CME FedWatch headline metric).
+ * CME FedWatch meeting-chart metric: probability of a +25bp hike *at each
+ * FOMC meeting* (step from that meeting's start→end rate), matching
+ * https://www.cmegroup.com/markets/interest-rates/cme-fedwatch-tool
  * Sorted ascending by meeting date; nearest meeting is first.
  */
 export async function fetchFedwatchHikeSeries(

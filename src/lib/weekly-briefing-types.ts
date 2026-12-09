@@ -1,6 +1,7 @@
 export type WeeklyBriefingBlock = {
   title: string;
-  bullets: string[];
+  /** 뉴스·통계를 종합한 서술형 문단 (기사 제목 나열 금지). */
+  paragraphs: string[];
 };
 
 export type WeeklyBriefingSource = {

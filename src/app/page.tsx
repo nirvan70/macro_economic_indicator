@@ -81,7 +81,7 @@ export default async function Home() {
 
         <main className="relative mx-auto w-full max-w-6xl flex-1 px-5 py-10 sm:px-8 sm:py-14">
           <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_7.75rem] lg:gap-5">
-            <div className="flex min-w-0 flex-col gap-4">
+            <div className="flex min-w-0 flex-col gap-8 sm:gap-10">
               <LiveMoversSummary />
               <Suspense fallback={<WeeklyBriefingFallback />}>
                 <WeeklyBriefingSection />

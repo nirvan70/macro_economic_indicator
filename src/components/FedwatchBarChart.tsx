@@ -65,11 +65,18 @@ export function FedwatchBarChart({
         })}
       </div>
       <p className="mt-4 text-xs leading-relaxed text-slate-500">
-        각 막대는 해당 FOMC 이후 목표금리가 현 구간 대비{" "}
-        <span className="font-medium text-slate-600">+25bp 구간</span>에
-        있을 확률입니다(CME FedWatch·언론이 주로 인용하는 수치). 이후
-        회의로 갈수록 확률 질량이 +50bp 이상 구간으로 이동하면 막대가
-        낮아질 수 있습니다.
+        각 막대는{" "}
+        <span className="font-medium text-slate-600">해당 FOMC에서 25bp 인상</span>
+        이 이뤄질 확률입니다. CME FedWatch 도구(
+        <a
+          href="https://www.cmegroup.com/markets/interest-rates/cme-fedwatch-tool"
+          target="_blank"
+          rel="noreferrer"
+          className="underline underline-offset-2"
+        >
+          회의별 그래프
+        </a>
+        )와 같은 방식으로, 그 회의의 시작·종료 기대금리 차이에서 계산합니다.
       </p>
     </div>
   );

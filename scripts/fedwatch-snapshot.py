@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Emit CME FedWatch move probabilities for FOMC meetings in the next 6 months.
+"""Emit CME FedWatch move probabilities aligned with the FedWatch tool chart.
 
-Primary value per meeting = probability of a +25bp move into the next target
-band (what CME FedWatch / media usually quote), not the sum of all hike bands.
+For each FOMC meeting the headline bar is the probability that the meeting
+itself delivers a +25bp hike (step from that meeting's start rate to end
+rate). That matches the CME FedWatch meeting chart, not the cumulative
+probability of ending in today's +25bp target band after many meetings.
 
 Requires: pip install cme-fedwatch
 """
@@ -10,71 +12,72 @@ Requires: pip install cme-fedwatch
 from __future__ import annotations
 
 import json
+import math
 import sys
-from datetime import date, timedelta
+
+from cme_fedwatch.api import fetch_effr, fetch_target_range, get_settlements
+from cme_fedwatch.calc import (
+    _implied_averages,
+    _next_month,
+    _prev_month,
+    _solve_rate_curve,
+    _step_distribution,
+    calculate,
+    current_target_range,
+)
+from cme_fedwatch.fomc import (
+    FOMC_MEETINGS,
+    get_upcoming_meetings,
+    meeting_to_contract_code,
+    schedule_horizon,
+)
 
 
-def parse_target(label: str) -> tuple[float, float]:
-    parts = label.replace("%", "").split("-")
-    return float(parts[0]), float(parts[1])
+def _target_label(lower: float, upper: float) -> str:
+    return f"{lower:.2f}%-{upper:.2f}%"
 
 
-def range_bounds(label: str) -> tuple[float, float]:
-    parts = label.replace("%", "").split("-")
-    return float(parts[0]), float(parts[1])
-
-
-def move_probs(current_target: str, probabilities: dict[str, float]) -> dict[str, float]:
-    """Split FedWatch target-range probs into hold / +25bp / ≥+50bp / cut."""
-    cur_lo, cur_hi = parse_target(current_target)
-    step = 0.25
+def move_probs_from_step(step: dict[int, float]) -> dict[str, float]:
+    """Classify this meeting's step distribution into hold / +25 / ≥+50 / cut."""
     hold = 0.0
     hike25 = 0.0
     hike50_plus = 0.0
     cut = 0.0
-
-    for band, raw in probabilities.items():
-        p = float(raw)
-        lo, hi = range_bounds(band)
-        # Current target band → no change
-        if abs(lo - cur_lo) < 1e-9 and abs(hi - cur_hi) < 1e-9:
-            hold += p
-        # Next higher 25bp band
-        elif abs(lo - cur_hi) < 1e-9 and abs(hi - (cur_hi + step)) < 1e-9:
-            hike25 += p
-        # Higher still (≥ +50bp vs current)
-        elif lo >= cur_hi + step - 1e-9:
-            hike50_plus += p
-        # Below current target
-        elif hi <= cur_lo + 1e-9:
-            cut += p
-        # Overlapping / unexpected band — treat by midpoint vs current
+    for moves, p in step.items():
+        share = float(p) * 100.0
+        if moves <= -1:
+            cut += share
+        elif moves == 0:
+            hold += share
+        elif moves == 1:
+            hike25 += share
         else:
-            mid = (lo + hi) / 2
-            cur_mid = (cur_lo + cur_hi) / 2
-            if mid > cur_mid + step / 2:
-                if mid <= cur_mid + step + step / 2:
-                    hike25 += p
-                else:
-                    hike50_plus += p
-            elif mid < cur_mid - step / 2:
-                cut += p
-            else:
-                hold += p
-
-    any_hike = round(hike25 + hike50_plus, 1)
+            hike50_plus += share
     return {
         "hold": round(hold, 1),
         "hike25": round(hike25, 1),
         "hike50Plus": round(hike50_plus, 1),
         "cut": round(cut, 1),
-        "anyHike": any_hike,
+        "anyHike": round(hike25 + hike50_plus, 1),
     }
+
+
+def cumulative_above_current(
+    probabilities: dict[str, float], current_target: str
+) -> float:
+    """CME methodology: P(hike) = sum of bands above the current target."""
+    cur_lo, cur_hi = [float(x) for x in current_target.replace("%", "").split("-")]
+    total = 0.0
+    for band, raw in probabilities.items():
+        lo, hi = [float(x) for x in band.replace("%", "").split("-")]
+        if lo >= cur_hi - 1e-9:
+            total += float(raw)
+    return round(total, 1)
 
 
 def main() -> int:
     try:
-        from cme_fedwatch import get_probabilities
+        import cme_fedwatch  # noqa: F401 — presence check
     except ImportError:
         print(
             json.dumps(
@@ -87,44 +90,87 @@ def main() -> int:
         return 1
 
     try:
-        latest = get_probabilities()
+        settlements = get_settlements()
+        meetings_list = get_upcoming_meetings(settlements.trade_date)
+        try:
+            lower, upper = fetch_target_range()
+        except Exception:
+            lower, upper = current_target_range(fetch_effr())
+        current_target = _target_label(lower, upper)
+
+        averages = _implied_averages(settlements.rows)
+        known = FOMC_MEETINGS
+        meeting_months = {(m.year, m.month): m for m in known}
+        meeting_months.update({(m.year, m.month): m for m in meetings_list})
+
+        months: list[tuple[int, int]] = []
+        ym = _prev_month(meetings_list[0].year, meetings_list[0].month)
+        last = _next_month(meetings_list[-1].year, meetings_list[-1].month)
+        while ym <= last:
+            months.append(ym)
+            ym = _next_month(*ym)
+
+        horizon = schedule_horizon()
+        horizon_month = (horizon.year, horizon.month)
+        start, end = _solve_rate_curve(
+            averages, meeting_months, months, horizon_month
+        )
+
+        cumulative_rows = calculate(
+            settlements.rows,
+            meetings_list,
+            (lower, upper),
+            horizon,
+        )
+        by_date = {row["date"]: row for row in cumulative_rows}
+        effr = fetch_effr()
     except Exception as exc:  # noqa: BLE001
         print(json.dumps({"ok": False, "error": str(exc)}))
         return 1
 
-    meetings = latest.get("meetings") or []
-    if not meetings:
+    if not meetings_list:
         print(json.dumps({"ok": False, "error": "no upcoming FOMC priced"}))
         return 1
 
-    target = latest["current_target"]
-    trade_date = latest["trade_date"]
-    today = date.today()
-    cutoff = today + timedelta(days=183)
-
     outlook = []
-    for meeting in meetings:
-        meeting_dt = date.fromisoformat(meeting["date"])
-        if meeting_dt > cutoff:
-            continue
-        moves = move_probs(target, meeting["probabilities"])
+    for meeting in meetings_list:
+        ym = (meeting.year, meeting.month)
+        if ym not in start or ym not in end:
+            break
+        step = _step_distribution(start[ym], end[ym])
+        # Drop mass that is numerically ~0 after float noise.
+        step = {
+            k: v
+            for k, v in step.items()
+            if v is not None and not math.isnan(v) and v > 1e-12
+        }
+        moves = move_probs_from_step(step)
+        cum = by_date.get(meeting.isoformat(), {})
+        probabilities = cum.get("probabilities") or {}
         outlook.append(
             {
-                "period": meeting["date"],
-                # Align with CME/media headline: +25bp target-band probability.
+                "period": meeting.isoformat(),
+                # CME FedWatch meeting chart: +25bp hike *at this meeting*.
                 "value": moves["hike25"],
-                "contract": meeting.get("contract"),
-                "probabilities": meeting["probabilities"],
+                "contract": meeting_to_contract_code(meeting),
+                "probabilities": probabilities,
                 "hold": moves["hold"],
                 "hike25": moves["hike25"],
                 "hike50Plus": moves["hike50Plus"],
                 "cut": moves["cut"],
                 "anyHike": moves["anyHike"],
+                "cumulativeHike": cumulative_above_current(
+                    probabilities, current_target
+                )
+                if probabilities
+                else moves["anyHike"],
+                "startRate": round(start[ym], 4),
+                "endRate": round(end[ym], 4),
             }
         )
 
     if not outlook:
-        print(json.dumps({"ok": False, "error": "no FOMC meetings in next 6 months"}))
+        print(json.dumps({"ok": False, "error": "no FOMC meetings priced"}))
         return 1
 
     first = outlook[0]
@@ -132,10 +178,9 @@ def main() -> int:
         json.dumps(
             {
                 "ok": True,
-                "currentTarget": target,
-                "effr": latest.get("effr"),
-                "tradeDate": trade_date,
-                "horizonMonths": 6,
+                "currentTarget": current_target,
+                "effr": effr,
+                "tradeDate": settlements.trade_date.isoformat(),
                 "meetingDate": first["period"],
                 "hikeProbability": first["value"],
                 "hold": first["hold"],

@@ -430,14 +430,14 @@ export const INDICATORS: IndicatorMeta[] = [
   {
     id: "fedwatchHike",
     nameKo: "연준 25bp 인상 확률",
-    nameEn: "CME FedWatch +25bp probability (6M)",
+    nameEn: "CME FedWatch +25bp hike probability by meeting",
     groupId: "overseas",
     agency: "cme",
     agencyKo: "CME FedWatch",
     frequency: "daily",
-    unit: "% (향후 6개월 FOMC)",
+    unit: "% (회의별 25bp 인상)",
     sourceHint:
-      "CME 30일 FF 선물 → 회의별 +25bp 목표구간 확률 (FedWatch·언론 표기와 동일)",
+      "CME FedWatch 회의별 +25bp 인상 확률 (해당 회의 start→end 스텝, 도구 그래프와 동일)",
     valueDigits: 1,
   },
   {

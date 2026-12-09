@@ -119,7 +119,7 @@ function IndicatorCard({
           </p>
           {item.id === "fedwatchHike" ? (
             <div className="mt-1 space-y-0.5 text-[11px] text-slate-600">
-              <p>차기 FOMC · 25bp 인상</p>
+              <p>차기 FOMC · 회의별 25bp 인상</p>
               {(item.hike50Plus != null && item.hike50Plus > 0) ||
               (item.hold != null && item.hold > 0) ||
               (item.cut != null && item.cut > 0) ? (
