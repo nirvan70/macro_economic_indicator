@@ -111,40 +111,40 @@ function scoreByWindow(
 ): ScoredRecent[] {
   const today = todayUtcMidnightMs();
   const cutoff = today - (withinDays - 1) * 24 * 60 * 60 * 1000;
+  const rows: ScoredRecent[] = [];
 
-  return snapshots
-    .map((s) => {
-      if (!predicate(s) || HIDDEN_FROM_RECENT_IDS.has(s.id)) return null;
-      const series = store.observations[s.id] ?? [];
-      if (s.value === undefined) return null;
-      const releaseMs = Math.max(
-        parseDateMs(s.releasedAt),
-        // Daily series often key off the observation period itself.
-        s.frequency === "daily" ? parseDateMs(s.period) : 0,
-      );
-      if (!releaseMs || releaseMs < cutoff || releaseMs > today + WEEK_MS) {
-        return null;
-      }
-      const stats = latestDeltaStats(series);
-      return {
-        ...s,
-        delta:
-          stats != null
-            ? Number(stats.delta.toFixed(s.valueDigits))
-            : s.delta,
-        movePct: stats?.pct ?? 0,
-        zScore: stats?.z ?? 0,
-        _releaseMs: releaseMs,
-      };
-    })
-    .filter((row): row is ScoredRecent => row !== null)
-    .sort(
-      (a, b) =>
-        b._releaseMs - a._releaseMs ||
-        b.zScore - a.zScore ||
-        b.movePct - a.movePct ||
-        0,
+  for (const s of snapshots) {
+    if (!predicate(s) || HIDDEN_FROM_RECENT_IDS.has(s.id)) continue;
+    const series = store.observations[s.id] ?? [];
+    if (s.value === undefined) continue;
+    const releaseMs = Math.max(
+      parseDateMs(s.releasedAt),
+      // Daily series often key off the observation period itself.
+      s.frequency === "daily" ? parseDateMs(s.period) : 0,
     );
+    if (!releaseMs || releaseMs < cutoff || releaseMs > today + WEEK_MS) {
+      continue;
+    }
+    const stats = latestDeltaStats(series);
+    rows.push({
+      ...s,
+      delta:
+        stats != null
+          ? Number(stats.delta.toFixed(s.valueDigits))
+          : s.delta,
+      movePct: stats?.pct ?? 0,
+      zScore: stats?.z ?? 0,
+      _releaseMs: releaseMs,
+    });
+  }
+
+  return rows.sort(
+    (a, b) =>
+      b._releaseMs - a._releaseMs ||
+      b.zScore - a.zScore ||
+      b.movePct - a.movePct ||
+      0,
+  );
 }
 
 /**
